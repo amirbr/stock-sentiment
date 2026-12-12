@@ -11,7 +11,8 @@ or give investment advice.
 
 See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–5
 complete** (Collection, Analysis, Claim verification, Aggregation + daily summary,
-Web dashboard). Phase 6 (backtesting) is planned.
+Web dashboard) plus a **Phase 6 backtesting scaffold** (runnable; deferred — it only
+produces meaningful results once months of history accumulate).
 
 ## Requirements
 - Python 3.11+
@@ -55,6 +56,9 @@ python -m src.run_summary [YYYY-MM-DD]
 
 # Web dashboard (Phase 5) at http://localhost:8077:
 uvicorn src.web.app:app --port 8077
+
+# Backtest (Phase 6; honest "no reliable signal" until data accumulates):
+python -m src.run_backtest
 
 # Tests:
 python -m pytest -q                 # all
@@ -109,6 +113,17 @@ A local, read-only FastAPI + Jinja2 + Chart.js dashboard (`uvicorn src.web.app:a
 - A **stale-data / source-down banner** appears when the newest item is older than
   `STALE_HOURS` (18) or any source's latest run was not ok/skipped.
 - Every page footer reads *"Information only. Not investment advice."*
+
+### Phase 6 backtesting (scaffold, deferred)
+`run_backtest` joins daily sentiment with **forward** price returns at 1/3/5 trading
+days, per ticker and per source kind (analyst/news/community/all), testing **both
+directions** (sentiment may be contrarian). It reports Pearson correlation, a 95%
+Fisher-z confidence interval, hit rate, and sample size, with a train/test split
+helper. **Honesty gate:** it claims a signal only when the sample is ≥30 and the CI
+excludes zero; otherwise it reports *"no reliable signal found"* and **no
+probability is produced anywhere in the system**. Pure-Python stats (no scipy).
+This only yields meaningful results after months of collection — today it correctly
+reports no signal.
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it
