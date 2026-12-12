@@ -3,45 +3,71 @@
 {% block content %}
 {% set ws = d.weighted_sentiment %}
 {% set cls = 'neu' if ws is none else ('pos' if ws > 0.15 else ('neg' if ws < -0.15 else 'neu')) %}
-<p><a href="/">← Home</a></p>
-<h2 style="margin-bottom:2px;">{{ d.symbol }}</h2>
-<div class="sent {{ cls }}">{% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}</div>
-<div class="muted">
-  weighted sentiment{% if d.date %} · {{ d.date }}{% endif %}
-  {% if d.sentiment_change is not none %} · change {{ '%+.2f' | format(d.sentiment_change) }}{% endif %}
-</div>
-<div style="margin:8px 0;">
-  {% for topic in d.top_topics %}<span class="pill">{{ topic }}</span>{% endfor %}
+{% set label = '—' if ws is none else ('Positive' if ws > 0.15 else ('Negative' if ws < -0.15 else 'Neutral')) %}
+{% set pos = 50 if ws is none else ((ws + 1) / 2 * 100) %}
+
+<a class="back" href="/">← Home</a>
+
+<div class="panel">
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="font-size:24px;font-weight:700">{{ d.symbol }}</div>
+    <span class="muted">{{ d.name }}</span>
+    <span class="badge {{ cls }}">{{ label }}</span>
+    <span class="score {{ cls }}">{% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}</span>
+    <span class="delta">
+      {% if d.sentiment_change is not none %}
+        {{ '▲' if d.sentiment_change > 0.01 else ('▼' if d.sentiment_change < -0.01 else '►') }}
+        {{ '%.2f' | format(d.sentiment_change | abs) }} vs yesterday
+      {% endif %}
+      {% if d.date %} · {{ d.date }}{% endif %}
+    </span>
+  </div>
+
+  <div style="margin:16px 0 4px;max-width:420px">
+    <div class="track"><div class="mid"></div>
+      <div class="marker {{ cls }}" style="left:{{ '%.1f' | format(pos) }}%;background:var(--{{ cls }})"></div>
+    </div>
+    <div class="scale"><span>−1 negative</span><span>0</span><span>+1 positive</span></div>
+  </div>
+
+  {% if d.top_topics %}
+  <div class="chips">{% for topic in d.top_topics %}<span class="pill">{{ topic }}</span>{% endfor %}</div>
+  {% endif %}
 </div>
 
-<canvas id="trend" height="110"></canvas>
+<h2 class="section">Sentiment trend</h2>
+<div class="panel"><canvas id="trend" height="110"></canvas></div>
 
-<h3>Daily summary</h3>
-{% if d.summary_text %}<pre class="summary">{{ d.summary_text }}</pre>
+<h2 class="section">Daily summary</h2>
+{% if d.summary_text %}<div class="summary">{{ d.summary_text }}</div>
 {% else %}<p class="muted">No summary yet.</p>{% endif %}
 
-<h3>Verified / contradicted claims</h3>
+<h2 class="section">Claims checked</h2>
 {% if d.claims %}
+<div class="panel" style="padding:4px 8px">
 <table>
   <tr><th>Status</th><th>Claim</th><th>Evidence</th></tr>
   {% for c in d.claims %}
   <tr>
-    <td class="claim-{{ c.status }}">{{ c.status }}</td>
+    <td><span class="st {{ c.status }}">{{ c.status }}</span></td>
     <td>{{ c.claim_text }}</td>
     <td class="muted">{{ c.evidence or '' }}</td>
   </tr>
   {% endfor %}
 </table>
+</div>
 {% else %}<p class="muted">No verifiable claims yet.</p>{% endif %}
 
-<h3>Key items</h3>
+<h2 class="section">Key items</h2>
+{% if d.news_items %}
+<div class="panel" style="padding:4px 8px">
 <table>
   <tr><th>Sentiment</th><th>Topic</th><th>Title</th><th>Source</th></tr>
   {% for it in d.news_items %}
+  {% set s = it.sentiment %}
+  {% set scls = 'pos' if s > 0.15 else ('neg' if s < -0.15 else 'neu') %}
   <tr>
-    {% set s = it.sentiment %}
-    {% set scls = 'pos' if s > 0.15 else ('neg' if s < -0.15 else 'neu') %}
-    <td class="{{ scls }}">{{ '%+.2f' | format(s) }}</td>
+    <td class="{{ scls }}" style="font-weight:700;font-variant-numeric:tabular-nums">{{ '%+.2f' | format(s) }}</td>
     <td><span class="tag">{{ it.topic }}</span></td>
     <td>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title or '(untitled)' }}</a>
         {% else %}{{ it.title or '(untitled)' }}{% endif %}
@@ -50,6 +76,8 @@
   </tr>
   {% endfor %}
 </table>
+</div>
+{% else %}<p class="muted">No analyzed items yet.</p>{% endif %}
 
 <script>
   const trend = {{ d.trend | tojson }};
@@ -57,10 +85,11 @@
     type: 'line',
     data: { labels: trend.labels,
             datasets: [{ label: 'Weighted sentiment', data: trend.values,
-                         borderColor: '#38bdf8', tension: 0.25, fill: false }] },
-    options: { scales: { y: { min: -1, max: 1, ticks: { color: '#94a3b8' } },
-                         x: { ticks: { color: '#94a3b8' } } },
-               plugins: { legend: { labels: { color: '#e2e8f0' } } } }
+                         borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.12)',
+                         tension: 0.25, fill: true, pointRadius: 3 }] },
+    options: { scales: { y: { min: -1, max: 1, grid: { color: '#eef1f5' }, ticks: { color: '#667085' } },
+                         x: { grid: { color: '#eef1f5' }, ticks: { color: '#667085' } } },
+               plugins: { legend: { labels: { color: '#0f172a' } } } }
   });
 </script>
 {% endblock %}

@@ -1,30 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Stock Sentiment — Home{% endblock %}
 {% block content %}
+
+<div class="banner" style="background:#eef4ff;border-color:#d6e4ff;color:#1e40af">
+  ℹ️ <b>How to read this:</b> sentiment shows <b>what sources are saying</b>
+  (−1 very negative → +1 very positive). It is <b>not a prediction</b> — no
+  probabilities are shown until a backtest proves a real signal.
+</div>
+
+<h2 class="section">Watchlist</h2>
 <div class="grid">
   {% for t in tickers %}
     {% set ws = t.weighted_sentiment %}
     {% set cls = 'neu' if ws is none else ('pos' if ws > 0.15 else ('neg' if ws < -0.15 else 'neu')) %}
+    {% set label = '—' if ws is none else ('Positive' if ws > 0.15 else ('Negative' if ws < -0.15 else 'Neutral')) %}
+    {% set pos = 50 if ws is none else ((ws + 1) / 2 * 100) %}
     <div class="card">
-      <h2><a href="/ticker/{{ t.symbol }}">{{ t.symbol }}</a></h2>
-      <div class="muted">
-        {% if t.close is not none %}${{ '%.2f' | format(t.close) }} ({{ t.price_date }}){% else %}no price{% endif %}
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <div>
+          <div style="font-size:20px;font-weight:700"><a href="/ticker/{{ t.symbol }}">{{ t.symbol }}</a></div>
+          <div class="muted">{{ t.name }}</div>
+        </div>
+        <div style="text-align:right">
+          {% if t.close is not none %}
+            <div style="font-weight:700">${{ '%.2f' | format(t.close) }}</div>
+            {% if t.price_change is not none %}
+              {% set pc = 'up' if t.price_change > 0.05 else ('down' if t.price_change < -0.05 else 'flat') %}
+              <div class="delta {{ 'pos' if pc=='up' else ('neg' if pc=='down' else 'neu') }}">
+                {{ '▲' if pc=='up' else ('▼' if pc=='down' else '►') }} {{ '%.1f' | format(t.price_change | abs) }}%
+              </div>
+            {% endif %}
+          {% else %}<div class="muted">no price</div>{% endif %}
+        </div>
       </div>
-      <div class="sent {{ cls }}">
-        {% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}
+
+      <div style="margin:16px 0 6px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span class="badge {{ cls }}">{{ label }}</span>
+          <span>
+            <span class="score {{ cls }}">{% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}</span>
+            {% if t.sentiment_change is not none %}
+              <span class="delta">{{ '▲' if t.sentiment_change > 0.01 else ('▼' if t.sentiment_change < -0.01 else '►') }}
+                {{ '%.2f' | format(t.sentiment_change | abs) }} vs yesterday</span>
+            {% endif %}
+          </span>
+        </div>
+        <div class="track"><div class="mid"></div>
+          <div class="marker {{ cls }}" style="left:{{ '%.1f' | format(pos) }}%;background:var(--{{ cls }})"></div>
+        </div>
+        <div class="scale"><span>−1 negative</span><span>0</span><span>+1 positive</span></div>
       </div>
-      <div class="muted">
-        sentiment
-        {% if t.sentiment_change is not none %}
-          · change vs prev day {{ '%+.2f' | format(t.sentiment_change) }}
-        {% endif %}
-      </div>
-      <div style="margin:8px 0;">
+
+      {% if t.top_topics %}
+      <div class="chips">
         {% for topic in t.top_topics[:3] %}<span class="pill">{{ topic }}</span>{% endfor %}
       </div>
-      <div class="muted">
-        {{ t.n_items }} items · {{ t.n_unique_sources }} sources
-        {% if t.date %}· {{ t.date }}{% endif %}
+      {% endif %}
+
+      <div class="muted" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+        <span>{{ t.n_items }} items · {{ t.n_unique_sources }} sources{% if t.date %} · {{ t.date }}{% endif %}</span>
+        <a href="/ticker/{{ t.symbol }}" style="font-weight:600">View details →</a>
       </div>
     </div>
   {% endfor %}

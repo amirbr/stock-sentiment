@@ -1,18 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Source health — Stock Sentiment{% endblock %}
 {% block content %}
-<p><a href="/">← Home</a></p>
-<h2>Source health</h2>
-<p class="muted">Last run status per source and recent error count.</p>
+<a class="back" href="/">← Home</a>
+<h2 class="section">Source health</h2>
+<p class="muted" style="margin-top:-4px">Last run status per source and recent error count.</p>
+<div class="panel" style="padding:4px 8px">
 <table>
   <tr><th>Source</th><th>Last status</th><th>Items</th><th>Last run</th>
       <th>Errors</th><th>Detail</th></tr>
   {% for s in sources %}
   {% set ok = s.status in ('ok','skipped') %}
+  {% set stcls = 'pending' if s.status == 'skipped' else ('verified' if ok else 'contradicted') %}
   <tr>
-    <td>{{ s.source_id }}</td>
-    <td class="{{ 'status-skipped' if s.status == 'skipped' else ('status-ok' if ok else 'status-bad') }}">
-      {{ s.status }}</td>
+    <td style="font-weight:600">{{ s.source_id }}</td>
+    <td><span class="st {{ stcls }}">{{ s.status }}</span></td>
     <td>{{ s.items_found }}</td>
     <td class="muted">{{ s.run_at }}</td>
     <td>{{ s.error_count }}</td>
@@ -20,5 +21,6 @@
   </tr>
   {% endfor %}
 </table>
+</div>
 {% if not sources %}<p class="muted">No runs recorded yet.</p>{% endif %}
 {% endblock %}

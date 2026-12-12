@@ -108,9 +108,12 @@ by `fetched_at`. Note: items mentioning several tickers are counted for each, so
 ticker's cited sources may include multi-company articles.
 
 ### Phase 5 web dashboard
-A local, read-only FastAPI + Jinja2 + Chart.js dashboard (`uvicorn src.web.app:app`):
-- **Home** (`/`) — one card per ticker: weighted sentiment, change vs. yesterday,
-  top 3 topics, latest price, item/source counts.
+A local, read-only FastAPI + Jinja2 + Chart.js dashboard (`uvicorn src.web.app:app`),
+light card-based UI with a visual sentiment bar (−1…+1), Positive/Neutral/Negative
+badges, and a "data fresh" status chip:
+- **Home** (`/`) — one card per ticker: company name, weighted sentiment with a
+  bar + badge, change vs. yesterday, latest price with daily move, top 3 topics,
+  item/source counts, and a "how to read this (not a prediction)" explainer.
 - **Ticker** (`/ticker/{symbol}`) — sentiment trend chart, daily summary,
   verified/contradicted/pending claims, and key items with links.
 - **Source health** (`/health`) — last status, items, and error count per source.

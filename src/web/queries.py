@@ -23,6 +23,14 @@ def _topics(raw) -> list[str]:
         return [raw]
 
 
+def _display_name(symbol: str) -> str:
+    """Human-friendly company name for a symbol (first watchlist alias)."""
+    for t in load_watchlist().tickers:
+        if t.symbol == symbol:
+            return t.names[0] if t.names else symbol
+    return symbol
+
+
 def overview() -> list[dict]:
     """One row per watchlist ticker: latest daily_summary + latest close."""
     wl = load_watchlist()
@@ -34,19 +42,25 @@ def overview() -> list[dict]:
                 (symbol,),
             ).fetchone()
             px = conn.execute(
-                "SELECT date, close FROM prices WHERE symbol=? ORDER BY date DESC LIMIT 1",
+                "SELECT date, close FROM prices WHERE symbol=? ORDER BY date DESC LIMIT 2",
                 (symbol,),
-            ).fetchone()
+            ).fetchall()
+            close = px[0]["close"] if px else None
+            price_change = None
+            if len(px) >= 2 and px[1]["close"]:
+                price_change = (px[0]["close"] - px[1]["close"]) / px[1]["close"] * 100
             out.append({
                 "symbol": symbol,
+                "name": _display_name(symbol),
                 "date": ds["date"] if ds else None,
                 "weighted_sentiment": ds["weighted_sentiment"] if ds else None,
                 "sentiment_change": ds["sentiment_change"] if ds else None,
                 "top_topics": _topics(ds["top_topics"]) if ds else [],
                 "n_items": ds["n_items"] if ds else 0,
                 "n_unique_sources": ds["n_unique_sources"] if ds else 0,
-                "close": px["close"] if px else None,
-                "price_date": px["date"] if px else None,
+                "close": close,
+                "price_date": px[0]["date"] if px else None,
+                "price_change": price_change,
             })
     return out
 
@@ -91,6 +105,7 @@ def ticker_detail(symbol: str) -> dict:
         ).fetchall()
     return {
         "symbol": symbol,
+        "name": _display_name(symbol),
         "summary_text": ds["summary_text"] if ds else None,
         "date": ds["date"] if ds else None,
         "weighted_sentiment": ds["weighted_sentiment"] if ds else None,

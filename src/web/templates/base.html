@@ -6,55 +6,100 @@
   <title>{% block title %}Stock Sentiment{% endblock %}</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8;
-            --pos:#22c55e; --neg:#ef4444; --neu:#64748b; --accent:#38bdf8;
-            --warn-bg:#7c2d12; --warn-fg:#fed7aa; --border:#334155; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--fg);
-           font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-    a { color:var(--accent); text-decoration:none; }
-    a:hover { text-decoration:underline; }
-    header { padding:16px 20px; border-bottom:1px solid var(--border);
-             display:flex; gap:20px; align-items:baseline; }
-    header h1 { font-size:18px; margin:0; }
-    nav a { margin-right:16px; color:var(--muted); }
-    main { max-width:1000px; margin:0 auto; padding:20px; }
-    .banner { background:var(--warn-bg); color:var(--warn-fg); padding:10px 16px;
-              border-radius:8px; margin-bottom:18px; font-size:14px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:12px;
-            padding:16px; }
-    .card h2 { margin:0 0 4px; font-size:17px; }
-    .sent { font-size:28px; font-weight:700; }
-    .pos { color:var(--pos); } .neg { color:var(--neg); } .neu { color:var(--neu); }
-    .muted { color:var(--muted); font-size:13px; }
-    .pill { display:inline-block; background:#0b1220; border:1px solid var(--border);
-            border-radius:999px; padding:2px 10px; font-size:12px; margin:2px 4px 2px 0; }
-    table { width:100%; border-collapse:collapse; }
-    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border);
-             font-size:14px; vertical-align:top; }
-    th { color:var(--muted); font-weight:600; }
-    .status-ok { color:var(--pos); } .status-bad { color:var(--neg); }
-    .status-skipped { color:var(--muted); }
-    .tag { font-size:11px; padding:1px 6px; border-radius:4px; background:#0b1220;
-           border:1px solid var(--border); color:var(--muted); }
-    .claim-verified { color:var(--pos); } .claim-contradicted { color:var(--neg); }
-    .claim-pending { color:var(--muted); }
-    footer { max-width:1000px; margin:30px auto 20px; padding:14px 20px;
-             border-top:1px solid var(--border); color:var(--muted); font-size:13px; }
-    canvas { background:#0b1220; border-radius:8px; padding:8px; margin-top:10px; }
-    pre.summary { white-space:pre-wrap; background:#0b1220; border:1px solid var(--border);
-                  border-radius:8px; padding:14px; font:inherit; }
+    :root{
+      --bg:#f6f7f9; --panel:#ffffff; --ink:#0f172a; --muted:#667085;
+      --line:#e5e8ee; --accent:#2563eb; --accent-bg:#eaeefc;
+      --pos:#15803d; --pos-bg:#e7f6ec; --pos-line:#cdeccf;
+      --neg:#b42318; --neg-bg:#fdeceb; --neg-line:#f6cfcb;
+      --neu:#475467; --neu-bg:#eef1f5;
+      --warn-bg:#fff7ed; --warn-line:#fed7aa; --warn-ink:#9a3412;
+      --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);
+      font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+    a{color:var(--accent);text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    header.top{position:sticky;top:0;z-index:5;background:rgba(246,247,249,.9);
+      backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:14px 16px}
+    .top-in{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+    .brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+    .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+    nav{display:flex;gap:6px;margin-left:auto}
+    nav a{color:var(--muted);font-size:14px;font-weight:600;padding:6px 12px;border-radius:8px}
+    nav a:hover{background:var(--accent-bg);color:var(--accent);text-decoration:none}
+    .chip{font-size:13px;padding:4px 10px;border-radius:999px;font-weight:600}
+    .chip.ok{color:var(--pos);background:var(--pos-bg);border:1px solid var(--pos-line)}
+    .chip.warn{color:var(--warn-ink);background:var(--warn-bg);border:1px solid var(--warn-line)}
+
+    main{max-width:1040px;margin:0 auto;padding:22px 16px 48px}
+    .banner{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);
+      border-radius:12px;padding:12px 16px;margin-bottom:20px;font-size:14px}
+    h2.section{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
+      margin:26px 0 12px}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+      padding:18px;box-shadow:var(--shadow)}
+
+    /* sentiment semantics */
+    .pos{color:var(--pos)} .neg{color:var(--neg)} .neu{color:var(--neu)}
+    .badge{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+    .badge.pos{color:var(--pos);background:var(--pos-bg)}
+    .badge.neg{color:var(--neg);background:var(--neg-bg)}
+    .badge.neu{color:var(--neu);background:var(--neu-bg)}
+    .score{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+    .delta{font-size:12px;color:var(--muted);font-weight:600}
+
+    .track{position:relative;height:10px;border-radius:999px;border:1px solid var(--line);
+      background:linear-gradient(90deg,#fdeceb 0%,#eef1f5 50%,#e7f6ec 100%)}
+    .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#c3c9d4}
+    .marker{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;
+      border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:var(--shadow)}
+    .scale{display:flex;justify-content:space-between;color:#98a2b3;font-size:11px;margin-top:5px}
+
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+    .pill{font-size:12px;color:#344054;background:#f2f4f7;border:1px solid var(--line);
+      border-radius:999px;padding:3px 10px}
+    .muted{color:var(--muted);font-size:13px}
+
+    table{width:100%;border-collapse:collapse;margin-top:6px}
+    th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);
+      font-size:14px;vertical-align:top}
+    th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+    .st{font-weight:700;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+    .st.verified{color:var(--pos);background:var(--pos-bg)}
+    .st.contradicted{color:var(--neg);background:var(--neg-bg)}
+    .st.pending{color:var(--neu);background:var(--neu-bg)}
+    .tag{font-size:11px;padding:1px 8px;border-radius:999px;background:#f2f4f7;
+      border:1px solid var(--line);color:var(--muted)}
+
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+      padding:20px;box-shadow:var(--shadow)}
+    .summary{background:#fbfcfe;border:1px solid var(--line);border-radius:12px;
+      padding:14px 16px;color:#344054;font-size:14px;white-space:pre-wrap;line-height:1.6}
+    canvas{background:#fbfcfe;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px}
+
+    footer{color:var(--muted);font-size:13px;text-align:center;margin:34px auto 20px;max-width:1040px;
+      padding:16px;border-top:1px solid var(--line)}
+    .back{display:inline-block;margin-bottom:12px;font-weight:600}
   </style>
 </head>
 <body>
-  <header>
-    <h1>📈 Stock Sentiment &amp; Verification</h1>
+  <header class="top"><div class="top-in">
+    <a class="brand" href="/"><span class="dot"></span>Stock Sentiment &amp; Verification</a>
     <nav>
       <a href="/">Home</a>
       <a href="/health">Source health</a>
     </nav>
-  </header>
+    {% if freshness.stale or freshness.unhealthy_sources %}
+      <span class="chip warn">● Needs attention</span>
+    {% elif freshness.hours_since is not none %}
+      <span class="chip ok">● Data fresh · {{ freshness.hours_since | round(1) }}h ago</span>
+    {% endif %}
+  </div></header>
+
   <main>
     {% if freshness.stale or freshness.unhealthy_sources %}
       <div class="banner">
