@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ d.symbol }} — Stock Sentiment{% endblock %}
+{% block content %}
+{% set ws = d.weighted_sentiment %}
+{% set cls = 'neu' if ws is none else ('pos' if ws > 0.15 else ('neg' if ws < -0.15 else 'neu')) %}
+<p><a href="/">← Home</a></p>
+<h2 style="margin-bottom:2px;">{{ d.symbol }}</h2>
+<div class="sent {{ cls }}">{% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}</div>
+<div class="muted">
+  weighted sentiment{% if d.date %} · {{ d.date }}{% endif %}
+  {% if d.sentiment_change is not none %} · change {{ '%+.2f' | format(d.sentiment_change) }}{% endif %}
+</div>
+<div style="margin:8px 0;">
+  {% for topic in d.top_topics %}<span class="pill">{{ topic }}</span>{% endfor %}
+</div>
+
+<canvas id="trend" height="110"></canvas>
+
+<h3>Daily summary</h3>
+{% if d.summary_text %}<pre class="summary">{{ d.summary_text }}</pre>
+{% else %}<p class="muted">No summary yet.</p>{% endif %}
+
+<h3>Verified / contradicted claims</h3>
+{% if d.claims %}
+<table>
+  <tr><th>Status</th><th>Claim</th><th>Evidence</th></tr>
+  {% for c in d.claims %}
+  <tr>
+    <td class="claim-{{ c.status }}">{{ c.status }}</td>
+    <td>{{ c.claim_text }}</td>
+    <td class="muted">{{ c.evidence or '' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">No verifiable claims yet.</p>{% endif %}
+
+<h3>Key items</h3>
+<table>
+  <tr><th>Sentiment</th><th>Topic</th><th>Title</th><th>Source</th></tr>
+  {% for it in d.news_items %}
+  <tr>
+    {% set s = it.sentiment %}
+    {% set scls = 'pos' if s > 0.15 else ('neg' if s < -0.15 else 'neu') %}
+    <td class="{{ scls }}">{{ '%+.2f' | format(s) }}</td>
+    <td><span class="tag">{{ it.topic }}</span></td>
+    <td>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title or '(untitled)' }}</a>
+        {% else %}{{ it.title or '(untitled)' }}{% endif %}
+        {% if it.bot_suspect %} <span class="tag">bot?</span>{% endif %}</td>
+    <td class="muted">{{ it.source_id }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<script>
+  const trend = {{ d.trend | tojson }};
+  new Chart(document.getElementById('trend'), {
+    type: 'line',
+    data: { labels: trend.labels,
+            datasets: [{ label: 'Weighted sentiment', data: trend.values,
+                         borderColor: '#38bdf8', tension: 0.25, fill: false }] },
+    options: { scales: { y: { min: -1, max: 1, ticks: { color: '#94a3b8' } },
+                         x: { ticks: { color: '#94a3b8' } } },
+               plugins: { legend: { labels: { color: '#e2e8f0' } } } }
+  });
+</script>
+{% endblock %}

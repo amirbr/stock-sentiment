@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Source health — Stock Sentiment{% endblock %}
+{% block content %}
+<p><a href="/">← Home</a></p>
+<h2>Source health</h2>
+<p class="muted">Last run status per source and recent error count.</p>
+<table>
+  <tr><th>Source</th><th>Last status</th><th>Items</th><th>Last run</th>
+      <th>Errors</th><th>Detail</th></tr>
+  {% for s in sources %}
+  {% set ok = s.status in ('ok','skipped') %}
+  <tr>
+    <td>{{ s.source_id }}</td>
+    <td class="{{ 'status-skipped' if s.status == 'skipped' else ('status-ok' if ok else 'status-bad') }}">
+      {{ s.status }}</td>
+    <td>{{ s.items_found }}</td>
+    <td class="muted">{{ s.run_at }}</td>
+    <td>{{ s.error_count }}</td>
+    <td class="muted">{{ (s.error or '')[:60] }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% if not sources %}<p class="muted">No runs recorded yet.</p>{% endif %}
+{% endblock %}

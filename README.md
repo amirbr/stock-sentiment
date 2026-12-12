@@ -9,9 +9,9 @@ or give investment advice.
 > Sentiment is not a prediction. No probability/forecast is shown until a
 > Phase 6 backtest proves a statistically meaningful signal.
 
-See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–4
-complete** (Collection, Analysis, Claim verification, Aggregation + daily summary).
-Phase 5 (web dashboard) and Phase 6 (backtesting) are planned.
+See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–5
+complete** (Collection, Analysis, Claim verification, Aggregation + daily summary,
+Web dashboard). Phase 6 (backtesting) is planned.
 
 ## Requirements
 - Python 3.11+
@@ -52,6 +52,9 @@ python -m src.run_verify
 
 # Daily aggregation + written summary + alerts (Phase 4):
 python -m src.run_summary [YYYY-MM-DD]
+
+# Web dashboard (Phase 5) at http://localhost:8077:
+uvicorn src.web.app:app --port 8077
 
 # Tests:
 python -m pytest -q                 # all
@@ -95,6 +98,17 @@ provider — Anthropic — falling back to a factual template when no key is set
 emits **alerts** for sharp sentiment shifts and upcoming earnings. Days are bucketed
 by `fetched_at`. Note: items mentioning several tickers are counted for each, so a
 ticker's cited sources may include multi-company articles.
+
+### Phase 5 web dashboard
+A local, read-only FastAPI + Jinja2 + Chart.js dashboard (`uvicorn src.web.app:app`):
+- **Home** (`/`) — one card per ticker: weighted sentiment, change vs. yesterday,
+  top 3 topics, latest price, item/source counts.
+- **Ticker** (`/ticker/{symbol}`) — sentiment trend chart, daily summary,
+  verified/contradicted/pending claims, and key items with links.
+- **Source health** (`/health`) — last status, items, and error count per source.
+- A **stale-data / source-down banner** appears when the newest item is older than
+  `STALE_HOURS` (18) or any source's latest run was not ok/skipped.
+- Every page footer reads *"Information only. Not investment advice."*
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it

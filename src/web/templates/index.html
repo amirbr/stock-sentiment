@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Stock Sentiment — Home{% endblock %}
+{% block content %}
+<div class="grid">
+  {% for t in tickers %}
+    {% set ws = t.weighted_sentiment %}
+    {% set cls = 'neu' if ws is none else ('pos' if ws > 0.15 else ('neg' if ws < -0.15 else 'neu')) %}
+    <div class="card">
+      <h2><a href="/ticker/{{ t.symbol }}">{{ t.symbol }}</a></h2>
+      <div class="muted">
+        {% if t.close is not none %}${{ '%.2f' | format(t.close) }} ({{ t.price_date }}){% else %}no price{% endif %}
+      </div>
+      <div class="sent {{ cls }}">
+        {% if ws is none %}—{% else %}{{ '%+.2f' | format(ws) }}{% endif %}
+      </div>
+      <div class="muted">
+        sentiment
+        {% if t.sentiment_change is not none %}
+          · change vs prev day {{ '%+.2f' | format(t.sentiment_change) }}
+        {% endif %}
+      </div>
+      <div style="margin:8px 0;">
+        {% for topic in t.top_topics[:3] %}<span class="pill">{{ topic }}</span>{% endfor %}
+      </div>
+      <div class="muted">
+        {{ t.n_items }} items · {{ t.n_unique_sources }} sources
+        {% if t.date %}· {{ t.date }}{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% if not tickers %}<p class="muted">No data yet. Run collection and analysis.</p>{% endif %}
+{% endblock %}
