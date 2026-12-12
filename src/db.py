@@ -343,6 +343,71 @@ def spend_since(conn: sqlite3.Connection, iso_cutoff: str) -> float:
     return float(row[0] or 0.0)
 
 
+# --------------------------- Phase 4: aggregation helpers ---------------------------
+def source_weights(conn: sqlite3.Connection) -> dict:
+    return {r["id"]: (r["weight"] if r["weight"] is not None else 0.5)
+            for r in conn.execute("SELECT id, weight FROM sources").fetchall()}
+
+
+def analyzed_items_for_day(conn: sqlite3.Connection, symbol: str, day: str) -> list[sqlite3.Row]:
+    """Analyzed, non-duplicate items mentioning `symbol` collected on `day`
+    (bucketed by fetched_at date). Joins in the source weight."""
+    return conn.execute(
+        """
+        SELECT i.id, i.url, i.title, i.source_id,
+               a.sentiment, a.confidence, a.topic, a.bot_suspect,
+               COALESCE(s.weight, 0.5) AS source_weight
+        FROM items i
+        JOIN item_tickers it ON it.item_id = i.id AND it.symbol = ?
+        JOIN analysis a ON a.item_id = i.id AND a.duplicate_of IS NULL
+        LEFT JOIN sources s ON s.id = i.source_id
+        WHERE substr(i.fetched_at, 1, 10) = ?
+        ORDER BY i.id ASC
+        """,
+        (symbol, day),
+    ).fetchall()
+
+
+def upsert_daily_summary(conn: sqlite3.Connection, row: dict) -> None:
+    conn.execute(
+        """
+        INSERT INTO daily_summary
+            (symbol, date, n_items, n_unique_sources, weighted_sentiment,
+             sentiment_change, top_topics, summary_text)
+        VALUES
+            (:symbol, :date, :n_items, :n_unique_sources, :weighted_sentiment,
+             :sentiment_change, :top_topics, :summary_text)
+        ON CONFLICT(symbol, date) DO UPDATE SET
+            n_items=excluded.n_items, n_unique_sources=excluded.n_unique_sources,
+            weighted_sentiment=excluded.weighted_sentiment,
+            sentiment_change=excluded.sentiment_change,
+            top_topics=excluded.top_topics, summary_text=excluded.summary_text
+        """,
+        row,
+    )
+
+
+def prev_daily_summary(conn: sqlite3.Connection, symbol: str, day: str) -> Optional[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT * FROM daily_summary WHERE symbol = ? AND date < ?
+        ORDER BY date DESC LIMIT 1
+        """,
+        (symbol, day),
+    ).fetchone()
+
+
+def upcoming_earnings(conn: sqlite3.Connection, today: str, within_days: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT symbol, date FROM earnings_calendar
+        WHERE date >= ? AND julianday(date) - julianday(?) <= ?
+        ORDER BY date ASC
+        """,
+        (today, today, within_days),
+    ).fetchall()
+
+
 # --------------------------- Phase 3: claims & earnings helpers ---------------------------
 def items_for_claim_extraction(conn: sqlite3.Connection, limit: int) -> list[sqlite3.Row]:
     """Analyzed items that have no claims extracted yet."""

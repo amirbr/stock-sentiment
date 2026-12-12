@@ -9,8 +9,9 @@ or give investment advice.
 > Sentiment is not a prediction. No probability/forecast is shown until a
 > Phase 6 backtest proves a statistically meaningful signal.
 
-See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–3
-complete** (Collection, Analysis, Claim verification). Phases 4–6 are planned.
+See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–4
+complete** (Collection, Analysis, Claim verification, Aggregation + daily summary).
+Phase 5 (web dashboard) and Phase 6 (backtesting) are planned.
 
 ## Requirements
 - Python 3.11+
@@ -49,6 +50,9 @@ python -m src.run_analyze
 # Claim extraction + verification (Phase 3):
 python -m src.run_verify
 
+# Daily aggregation + written summary + alerts (Phase 4):
+python -m src.run_summary [YYYY-MM-DD]
+
 # Tests:
 python -m pytest -q                 # all
 python -m pytest tests/phase1 -q    # a single phase
@@ -80,6 +84,17 @@ plausible `$` level on a date. Cumulative/relative claims ("down 47% from its
 high"), forward-looking guidance, and announcements we can't check against
 official data are reported `unverifiable` or `pending` rather than guessed. This
 follows the spec's rule that silent/misleading conclusions must never skew results.
+
+### Phase 4 aggregation + daily summary
+`run_summary [YYYY-MM-DD]` rolls up each ticker's day into `daily_summary`:
+`weighted_sentiment = Σ(source_weight × confidence × sentiment) / Σ(source_weight ×
+confidence)` with duplicates excluded, plus change vs. the prior day, top topics,
+and item/source counts. It then writes a short, neutral **daily summary that always
+cites source links** and never forecasts or advises (via the configured summary
+provider — Anthropic — falling back to a factual template when no key is set), and
+emits **alerts** for sharp sentiment shifts and upcoming earnings. Days are bucketed
+by `fetched_at`. Note: items mentioning several tickers are counted for each, so a
+ticker's cited sources may include multi-company articles.
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it
