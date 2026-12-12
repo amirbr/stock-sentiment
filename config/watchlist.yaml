@@ -1,0 +1,12 @@
+# Tickers to monitor. `names` and `keywords` are used by the prefilter and
+# by the collector's ticker-tagging step to decide which items mention a ticker.
+tickers:
+  - symbol: GOOGL
+    names: ["Google", "Alphabet"]
+    keywords: ["Gemini", "Waymo", "Google Cloud"]
+  - symbol: TSLA
+    names: ["Tesla"]
+    keywords: ["Elon Musk", "Cybertruck", "FSD"]
+  - symbol: NVDA
+    names: ["Nvidia"]
+    keywords: ["GPU", "Blackwell", "CUDA"]

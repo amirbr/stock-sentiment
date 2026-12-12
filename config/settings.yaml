@@ -1,0 +1,33 @@
+# Global runtime settings. Secrets live in .env, not here.
+
+http:
+  timeout_seconds: 20
+  max_retries: 3
+  backoff_base_seconds: 1.0     # exponential: base * 2**attempt
+  rate_limit_per_host_seconds: 1.0   # min seconds between requests to one host
+  user_agent: "stock-sentiment/0.1 (+personal research tool)"
+
+collection:
+  # A source returning zero items for this many consecutive runs is flagged
+  # "possibly broken/blocked" in source_health.
+  zero_item_runs_before_flag: 3
+
+prices:
+  lookback_days: 7     # how many trailing days of OHLCV to fetch per run
+
+# Phase 2+ (not used in Phase 1, kept here so config is stable)
+llm:
+  per_item_provider: ollama      # ollama | anthropic
+  summary_provider: anthropic    # ollama | anthropic
+  ollama_model: "llama3.2:latest"   # already installed; swap for a larger model if desired
+  anthropic_summary_model: "claude-haiku-5-5"
+  max_items_per_run: 200
+  daily_usd_cap: 2.0
+  monthly_usd_cap: 30.0
+
+schedule:
+  timezone: "America/New_York"
+  runs:
+    - "10:30"   # 1 hour after market open
+    - "15:00"   # 1 hour before market close
+  weekdays_only: true

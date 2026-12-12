@@ -1,0 +1,107 @@
+# Sources to collect from. Each source reports its status into source_health on
+# every run. One failing source never stops the others.
+#
+# This list reflects a live probe (2026-11-14): only feeds reachable over RSS or
+# an official/public API, with no robots.txt block, are enabled. Sources whose
+# robots.txt disallows automated fetching (Google News, Yahoo Finance, CNBC,
+# Motley Fool) are intentionally omitted — we do not circumvent blocks.
+#
+# Fields:
+#   id        unique string
+#   type      rss | reddit | sec | price | web_page | stocktwits | hackernews
+#   kind      analyst | news | community | official
+#   weight    source quality weight, 0-1 (used in Phase 4 aggregation)
+#   enabled   true | false
+#
+# RSS sources may use either `url` (fixed) or `url_template` + per_ticker: true
+# with {symbol} / {query} placeholders (expanded once per watchlist ticker).
+
+sources:
+  # ---- Per-ticker news (free, no account) ----
+  - id: nasdaq
+    type: rss
+    kind: news
+    weight: 0.6
+    enabled: true
+    per_ticker: true
+    url_template: "https://www.nasdaq.com/feed/rssoutbound?symbol={symbol}"
+
+  # ---- Per-ticker analyst (free, no account) ----
+  - id: seeking_alpha_symbol
+    type: rss
+    kind: analyst
+    weight: 0.7
+    enabled: true
+    per_ticker: true
+    url_template: "https://seekingalpha.com/api/sa/combined/{symbol}.xml"
+
+  # ---- General market feeds (free, no account) ----
+  - id: seeking_alpha_market
+    type: rss
+    kind: analyst
+    weight: 0.6
+    enabled: true
+    url: "https://seekingalpha.com/market_currents.xml"
+
+  - id: benzinga
+    type: rss
+    kind: news
+    weight: 0.5
+    enabled: true
+    url: "https://www.benzinga.com/feed"
+
+  - id: marketwatch_top
+    type: rss
+    kind: news
+    weight: 0.6
+    enabled: true
+    url: "http://feeds.marketwatch.com/marketwatch/topstories/"
+
+  - id: investing_news
+    type: rss
+    kind: news
+    weight: 0.4
+    enabled: true
+    url: "https://www.investing.com/rss/news.rss"
+
+  # ---- Community (free, no account for read) ----
+  - id: stocktwits
+    type: stocktwits
+    kind: community
+    weight: 0.3
+    enabled: true
+    per_ticker: true
+    url_template: "https://api.stocktwits.com/api/2/streams/symbol/{symbol}.json"
+    limit: 30
+
+  - id: hacker_news
+    type: hackernews
+    kind: community
+    weight: 0.4
+    enabled: true
+    per_ticker: true
+    url_template: "https://hn.algolia.com/api/v1/search_by_date?query={query}&tags=story"
+    limit: 30
+
+  # ---- Official filings (free; descriptive User-Agent required) ----
+  - id: sec_edgar
+    type: sec
+    kind: official
+    weight: 1.0
+    enabled: true
+
+  # ---- Prices (free) ----
+  - id: yfinance_prices
+    type: price
+    kind: official
+    weight: 1.0
+    enabled: true
+
+  # ---- Community via official API (needs a free Reddit app; skipped if no creds) ----
+  - id: reddit
+    type: reddit
+    kind: community
+    weight: 0.3
+    enabled: true
+    subreddits: ["stocks", "wallstreetbets", "investing"]
+    limit: 50
