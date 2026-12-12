@@ -5,7 +5,7 @@ retry (handled by the pipeline); a second failure leaves the item unanalyzed.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -40,3 +40,31 @@ class ItemAnalysis(BaseModel):
         if isinstance(v, str):
             return [v]
         return list(v)
+
+
+# ---------------------------- Phase 3: claim extraction ----------------------------
+class ClaimItem(BaseModel):
+    claim_text: str
+    symbol: str
+    # price_move: a price change/level claim; earnings: beat/miss; guidance: forward
+    # outlook; event: an announcement/fact; other: anything else.
+    category: Literal["price_move", "earnings", "guidance", "event", "other"] = "other"
+    # up/down/below/above for price_move; beat/miss for earnings; none otherwise.
+    direction: Literal["up", "down", "below", "above", "beat", "miss", "none"] = "none"
+    value: Optional[float] = None       # pct for up/down, price level for below/above
+    horizon: Literal["past", "future", "unknown"] = "unknown"
+    event_date: Optional[str] = None    # ISO date the claim refers to, if stated
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _coerce_value(cls, v):
+        if v in ("", None):
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+
+class ClaimList(BaseModel):
+    claims: list[ClaimItem] = Field(default_factory=list)

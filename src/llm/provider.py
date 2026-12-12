@@ -27,6 +27,9 @@ class LLMProvider(ABC):
         or JSON-decode errors; the pipeline handles retry/fallback."""
         raise NotImplementedError
 
+    def extract_claims(self, title: str, body: str, symbols: list[str]) -> LLMResult:  # Phase 3
+        raise NotImplementedError
+
     def summarize(self, prompt: str) -> LLMResult:  # Phase 4
         raise NotImplementedError
 
@@ -55,4 +58,36 @@ def build_user_prompt(title: str, body: str, symbols: list[str]) -> str:
         f"Watchlist symbols: {watch}\n"
         f"Only use symbols from the watchlist in 'tickers'.\n\n"
         f"Analyze this item:\n{text}"
+    )
+
+
+CLAIM_SYSTEM_PROMPT = (
+    "You extract checkable FACTUAL claims about stocks from a text, for later "
+    "verification against official data. Ignore pure opinion and advice. Output "
+    "ONLY a JSON object, no prose.\n\n"
+    "Schema:\n"
+    "{\n"
+    '  "claims": [\n'
+    "    {\n"
+    '      "claim_text": string,     // the specific claim, quoted or paraphrased\n'
+    '      "symbol": string,          // one watchlist symbol the claim is about\n'
+    '      "category": string,        // price_move | earnings | guidance | event | other\n'
+    '      "direction": string,       // up|down|below|above (price_move), beat|miss (earnings), else none\n'
+    '      "value": number|null,      // percent for up/down, price level for below/above, else null\n'
+    '      "horizon": string,         // past (already happened) | future (not yet) | unknown\n'
+    '      "event_date": string|null  // ISO date the claim refers to, if stated\n'
+    "    }\n"
+    "  ]\n"
+    "}\n"
+    "Return an empty list if there are no checkable factual claims."
+)
+
+
+def build_claim_prompt(title: str, body: str, symbols: list[str]) -> str:
+    watch = ", ".join(symbols) if symbols else "(none)"
+    text = f"TITLE: {title or '(none)'}\n\nBODY: {body or '(none)'}"
+    return (
+        f"Watchlist symbols: {watch}\n"
+        f"Only extract claims about these symbols.\n\n"
+        f"Extract checkable factual claims from this item:\n{text}"
     )

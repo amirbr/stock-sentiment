@@ -9,8 +9,8 @@ or give investment advice.
 > Sentiment is not a prediction. No probability/forecast is shown until a
 > Phase 6 backtest proves a statistically meaningful signal.
 
-See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1
-(Collection) and 2 (Analysis) complete.** Phases 3–6 are planned (see the project plan).
+See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1–3
+complete** (Collection, Analysis, Claim verification). Phases 4–6 are planned.
 
 ## Requirements
 - Python 3.11+
@@ -46,6 +46,9 @@ python -m src.run_collect
 # Per-item analysis (Phase 2; needs Ollama running, see below):
 python -m src.run_analyze
 
+# Claim extraction + verification (Phase 3):
+python -m src.run_verify
+
 # Tests:
 python -m pytest -q                 # all
 python -m pytest tests/phase1 -q    # a single phase
@@ -66,6 +69,17 @@ cost to `llm_usage`. Daily/monthly USD caps (`llm.daily_usd_cap` /
 `monthly_usd_cap`) stop analysis when a paid provider is used — collection keeps
 running. Switch providers via `llm.per_item_provider` / `summary_provider`
 (`ollama` | `anthropic`).
+
+### Phase 3 claim verification (honest by design)
+`run_verify` fetches earnings (yfinance → `earnings_results`), extracts checkable
+factual claims from analyzed items via the LLM (→ `claims`), then labels each
+`verified | contradicted | unverifiable | pending`. Verification is deliberately
+**conservative**: it asserts verified/contradicted only when the check is
+unambiguous — earnings beat/miss against reported EPS, or a price crossing a
+plausible `$` level on a date. Cumulative/relative claims ("down 47% from its
+high"), forward-looking guidance, and announcements we can't check against
+official data are reported `unverifiable` or `pending` rather than guessed. This
+follows the spec's rule that silent/misleading conclusions must never skew results.
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it

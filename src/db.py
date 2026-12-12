@@ -107,6 +107,16 @@ CREATE TABLE IF NOT EXISTS earnings_calendar (
     PRIMARY KEY (symbol, date)
 );
 
+CREATE TABLE IF NOT EXISTS earnings_results (
+    symbol        TEXT NOT NULL,
+    date          TEXT NOT NULL,   -- earnings date (ISO)
+    period        TEXT,
+    eps_estimate  REAL,
+    eps_actual    REAL,
+    surprise_pct  REAL,
+    PRIMARY KEY (symbol, date)
+);
+
 CREATE TABLE IF NOT EXISTS llm_usage (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     run_at            TEXT,
@@ -151,6 +161,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
     """Idempotent, additive migrations for databases created before a column existed."""
     if "source_sentiment" not in _column_names(conn, "items"):
         conn.execute("ALTER TABLE items ADD COLUMN source_sentiment TEXT")
+    claim_cols = _column_names(conn, "claims")
+    for col, decl in (
+        ("category", "TEXT"), ("direction", "TEXT"),
+        ("value", "REAL"), ("horizon", "TEXT"), ("event_date", "TEXT"),
+    ):
+        if col not in claim_cols:
+            conn.execute(f"ALTER TABLE claims ADD COLUMN {col} {decl}")
 
 
 @contextmanager
@@ -324,6 +341,96 @@ def spend_since(conn: sqlite3.Connection, iso_cutoff: str) -> float:
         (iso_cutoff,),
     ).fetchone()
     return float(row[0] or 0.0)
+
+
+# --------------------------- Phase 3: claims & earnings helpers ---------------------------
+def items_for_claim_extraction(conn: sqlite3.Connection, limit: int) -> list[sqlite3.Row]:
+    """Analyzed items that have no claims extracted yet."""
+    return conn.execute(
+        """
+        SELECT i.* FROM items i
+        JOIN analysis a ON a.item_id = i.id
+        WHERE NOT EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id)
+        ORDER BY i.id ASC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+
+
+def insert_claim(conn: sqlite3.Connection, row: dict) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO claims
+            (item_id, symbol, claim_text, status, evidence, checked_at,
+             category, direction, value, horizon, event_date)
+        VALUES
+            (:item_id, :symbol, :claim_text, :status, :evidence, :checked_at,
+             :category, :direction, :value, :horizon, :event_date)
+        """,
+        row,
+    )
+    return cur.lastrowid
+
+
+def pending_claims(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM claims WHERE status = 'pending'").fetchall()
+
+
+def update_claim_status(conn: sqlite3.Connection, claim_id: int, status: str,
+                        evidence: str, checked_at: str) -> None:
+    conn.execute(
+        "UPDATE claims SET status = ?, evidence = ?, checked_at = ? WHERE id = ?",
+        (status, evidence, checked_at, claim_id),
+    )
+
+
+def upsert_earnings_result(conn: sqlite3.Connection, row: dict) -> None:
+    conn.execute(
+        """
+        INSERT INTO earnings_results (symbol, date, period, eps_estimate, eps_actual, surprise_pct)
+        VALUES (:symbol, :date, :period, :eps_estimate, :eps_actual, :surprise_pct)
+        ON CONFLICT(symbol, date) DO UPDATE SET
+            period=excluded.period, eps_estimate=excluded.eps_estimate,
+            eps_actual=excluded.eps_actual, surprise_pct=excluded.surprise_pct
+        """,
+        row,
+    )
+
+
+def nearest_earnings_result(conn: sqlite3.Connection, symbol: str, ref_date: str,
+                            window_days: int = 10) -> Optional[sqlite3.Row]:
+    """Earnings result for `symbol` whose date is closest to ref_date, within window."""
+    return conn.execute(
+        """
+        SELECT * FROM earnings_results
+        WHERE symbol = ? AND ABS(julianday(date) - julianday(?)) <= ?
+        ORDER BY ABS(julianday(date) - julianday(?)) ASC
+        LIMIT 1
+        """,
+        (symbol, ref_date, window_days, ref_date),
+    ).fetchone()
+
+
+def price_on_or_before(conn: sqlite3.Connection, symbol: str, date: str) -> Optional[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT * FROM prices WHERE symbol = ? AND date <= ?
+        ORDER BY date DESC LIMIT 1
+        """,
+        (symbol, date),
+    ).fetchone()
+
+
+def last_two_closes(conn: sqlite3.Connection, symbol: str, date: str) -> list[sqlite3.Row]:
+    """The two most recent price rows on/before `date` (for a daily-return check)."""
+    return conn.execute(
+        """
+        SELECT * FROM prices WHERE symbol = ? AND date <= ?
+        ORDER BY date DESC LIMIT 2
+        """,
+        (symbol, date),
+    ).fetchall()
 
 
 def consecutive_zero_runs(conn: sqlite3.Connection, source_id: str) -> int:

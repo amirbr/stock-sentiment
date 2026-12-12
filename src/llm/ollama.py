@@ -14,7 +14,9 @@ from .provider import (
     LLMProvider,
     LLMResult,
     SYSTEM_PROMPT,
+    CLAIM_SYSTEM_PROMPT,
     build_user_prompt,
+    build_claim_prompt,
 )
 
 
@@ -53,6 +55,9 @@ class OllamaProvider(LLMProvider):
 
     def analyze_item(self, title: str, body: str, symbols: list[str]) -> LLMResult:
         return self._chat(SYSTEM_PROMPT, build_user_prompt(title, body, symbols))
+
+    def extract_claims(self, title: str, body: str, symbols: list[str]) -> LLMResult:
+        return self._chat(CLAIM_SYSTEM_PROMPT, build_claim_prompt(title, body, symbols))
 
     def summarize(self, prompt: str) -> LLMResult:
         resp = self._client.post(
