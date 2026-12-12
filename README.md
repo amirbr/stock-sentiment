@@ -60,6 +60,10 @@ uvicorn src.web.app:app --port 8077
 # Backtest (Phase 6; honest "no reliable signal" until data accumulates):
 python -m src.run_backtest
 
+# Scheduler — runs the whole pipeline twice daily (10:30 & 15:00 ET, weekdays):
+python -m src.scheduler          # start (blocking)
+python -m src.scheduler --now    # run the full pipeline once, now
+
 # Tests:
 python -m pytest -q                 # all
 python -m pytest tests/phase1 -q    # a single phase
@@ -124,6 +128,20 @@ excludes zero; otherwise it reports *"no reliable signal found"* and **no
 probability is produced anywhere in the system**. Pure-Python stats (no scipy).
 This only yields meaningful results after months of collection — today it correctly
 reports no signal.
+
+### Scheduling (twice daily)
+`python -m src.scheduler` runs the full pipeline — collect → analyze →
+earnings/claims → aggregate + summary — at the times in `config/settings.yaml`
+(`schedule.runs`, default **10:30** and **15:00 America/New_York**, weekdays).
+Each stage is isolated so one failure never aborts the rest. Prefer a process
+manager (launchd/systemd) to keep it running, or use plain cron instead:
+
+```cron
+# ~1h after open and ~1h before close, Mon–Fri, New York time
+CRON_TZ=America/New_York
+30 10 * * 1-5  cd /path/to/stock-sentiment && .venv/bin/python -m src.scheduler --now
+0  15 * * 1-5  cd /path/to/stock-sentiment && .venv/bin/python -m src.scheduler --now
+```
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it
