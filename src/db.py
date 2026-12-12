@@ -106,6 +106,18 @@ CREATE TABLE IF NOT EXISTS earnings_calendar (
     time_of_day TEXT,
     PRIMARY KEY (symbol, date)
 );
+
+CREATE TABLE IF NOT EXISTS llm_usage (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_at            TEXT,
+    phase             TEXT,       -- analyze | summary
+    model             TEXT,
+    items             INTEGER,
+    prompt_tokens     INTEGER,
+    completion_tokens INTEGER,
+    est_cost_usd      REAL
+);
+CREATE INDEX IF NOT EXISTS idx_llm_usage_run_at ON llm_usage (run_at);
 """
 
 
@@ -242,6 +254,76 @@ def upsert_price(conn: sqlite3.Connection, row: dict) -> None:
         """,
         row,
     )
+
+
+# --------------------------- Phase 2: analysis helpers ---------------------------
+def select_unanalyzed_items(conn: sqlite3.Connection, limit: int) -> list[sqlite3.Row]:
+    """Prefilter target set: items that mention a watchlist ticker (have an
+    item_tickers row) and have not been analyzed yet. Oldest first."""
+    return conn.execute(
+        """
+        SELECT i.* FROM items i
+        WHERE EXISTS (SELECT 1 FROM item_tickers it WHERE it.item_id = i.id)
+          AND NOT EXISTS (SELECT 1 FROM analysis a WHERE a.item_id = i.id)
+        ORDER BY i.id ASC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+
+
+def find_analysis_by_content_hash(
+    conn: sqlite3.Connection, content_hash: str, exclude_item_id: int
+) -> Optional[sqlite3.Row]:
+    """Return an existing analysis for an item with the same content_hash
+    (the cache / exact near-duplicate key). None if not found."""
+    if not content_hash:
+        return None
+    return conn.execute(
+        """
+        SELECT a.* FROM analysis a
+        JOIN items i ON i.id = a.item_id
+        WHERE i.content_hash = ? AND a.item_id != ?
+        ORDER BY a.item_id ASC
+        LIMIT 1
+        """,
+        (content_hash, exclude_item_id),
+    ).fetchone()
+
+
+def insert_analysis(conn: sqlite3.Connection, row: dict) -> None:
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO analysis
+            (item_id, model, analyzed_at, sentiment, topic, claim_type,
+             confidence, duplicate_of, bot_suspect)
+        VALUES
+            (:item_id, :model, :analyzed_at, :sentiment, :topic, :claim_type,
+             :confidence, :duplicate_of, :bot_suspect)
+        """,
+        row,
+    )
+
+
+def insert_llm_usage(conn: sqlite3.Connection, row: dict) -> None:
+    conn.execute(
+        """
+        INSERT INTO llm_usage
+            (run_at, phase, model, items, prompt_tokens, completion_tokens, est_cost_usd)
+        VALUES
+            (:run_at, :phase, :model, :items, :prompt_tokens, :completion_tokens, :est_cost_usd)
+        """,
+        row,
+    )
+
+
+def spend_since(conn: sqlite3.Connection, iso_cutoff: str) -> float:
+    """Total estimated LLM spend (USD) recorded at/after an ISO timestamp."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(est_cost_usd), 0) FROM llm_usage WHERE run_at >= ?",
+        (iso_cutoff,),
+    ).fetchone()
+    return float(row[0] or 0.0)
 
 
 def consecutive_zero_runs(conn: sqlite3.Connection, source_id: str) -> int:

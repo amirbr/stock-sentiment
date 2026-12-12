@@ -9,8 +9,8 @@ or give investment advice.
 > Sentiment is not a prediction. No probability/forecast is shown until a
 > Phase 6 backtest proves a statistically meaningful signal.
 
-See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phase 1
-(Collection) complete.** Phases 2–6 are planned (see the project plan).
+See `stock_sentiment_project_spec.pdf` for the full spec. Build status: **Phases 1
+(Collection) and 2 (Analysis) complete.** Phases 3–6 are planned (see the project plan).
 
 ## Requirements
 - Python 3.11+
@@ -43,9 +43,29 @@ descriptive agent), `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET`, `ANTHROPIC_API_KE
 # One collection pass (used by the scheduler, twice daily):
 python -m src.run_collect
 
-# Phase 1 tests:
-python -m pytest tests/phase1 -q
+# Per-item analysis (Phase 2; needs Ollama running, see below):
+python -m src.run_analyze
+
+# Tests:
+python -m pytest -q                 # all
+python -m pytest tests/phase1 -q    # a single phase
 ```
+
+### Phase 2 analysis (local LLM)
+Per-item analysis runs on a **local model via Ollama** (free, private). Install
+Ollama and pull the model named in `config/settings.yaml` (`llm.ollama_model`,
+default `llama3.2:latest`):
+```bash
+ollama pull llama3.2:latest
+```
+`run_analyze` prefilters tagged, unanalyzed items, asks the model for strict JSON
+(`tickers, sentiment, topic, claim_type, confidence, key_claims, bot_suspect`),
+validates it (retry once, else store unanalyzed), caches by `content_hash` to
+avoid re-analyzing duplicates, flags likely bots, and logs tokens + estimated
+cost to `llm_usage`. Daily/monthly USD caps (`llm.daily_usd_cap` /
+`monthly_usd_cap`) stop analysis when a paid provider is used — collection keeps
+running. Switch providers via `llm.per_item_provider` / `summary_provider`
+(`ollama` | `anthropic`).
 `run_collect` creates the SQLite DB (`data/stock_sentiment.db`) on first run,
 collects from every enabled source with full error isolation, stores raw items
 and prices, tags items to tickers, and records per-source health. Running it
