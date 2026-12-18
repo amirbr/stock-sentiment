@@ -43,6 +43,13 @@
 {% else %}<p class="muted">No summary yet.</p>{% endif %}
 
 <h2 class="section">Claims checked</h2>
+<p class="muted" style="margin:-4px 0 10px">
+  A <b>claim</b> is a checkable factual statement pulled from the items; <b>status</b>
+  is the result of checking it against real price/earnings data —
+  <span class="st verified">verified</span> = checked &amp; true ·
+  <span class="st contradicted">contradicted</span> = checked &amp; false ·
+  <span class="st pending">pending</span> = can't be checked yet (a future event).
+</p>
 {% if d.claims %}
 <div class="panel" style="padding:4px 8px">
 <table>
@@ -59,18 +66,26 @@
 {% else %}<p class="muted">No verifiable claims yet.</p>{% endif %}
 
 <h2 class="section">Key items</h2>
+<p class="muted" style="margin:-4px 0 10px">
+  Recent articles and posts mentioning {{ d.symbol }}. <b>Sentiment</b> runs −1
+  (very negative, <span class="neg">red</span>) to +1 (very positive,
+  <span class="pos">green</span>). Posts from social sources (e.g. StockTwits) have
+  no headline, so their message text is shown. A <span class="tag">bot?</span> tag
+  flags a likely automated/promotional account — weigh it less.
+</p>
 {% if d.news_items %}
 <div class="panel" style="padding:4px 8px">
 <table>
-  <tr><th>Sentiment</th><th>Topic</th><th>Title</th><th>Source</th></tr>
+  <tr><th>Sentiment</th><th>Topic</th><th>Item</th><th>Source</th></tr>
   {% for it in d.news_items %}
   {% set s = it.sentiment %}
   {% set scls = 'pos' if s > 0.15 else ('neg' if s < -0.15 else 'neu') %}
+  {% set text = it.title if it.title else (it.body or '(no text)') %}
   <tr>
     <td class="{{ scls }}" style="font-weight:700;font-variant-numeric:tabular-nums">{{ '%+.2f' | format(s) }}</td>
     <td><span class="tag">{{ it.topic }}</span></td>
-    <td>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title or '(untitled)' }}</a>
-        {% else %}{{ it.title or '(untitled)' }}{% endif %}
+    <td>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ text | truncate(110, True) }}</a>
+        {% else %}{{ text | truncate(110, True) }}{% endif %}
         {% if it.bot_suspect %} <span class="tag">bot?</span>{% endif %}</td>
     <td class="muted">{{ it.source_id }}</td>
   </tr>

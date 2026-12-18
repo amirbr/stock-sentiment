@@ -84,12 +84,14 @@ def ticker_detail(symbol: str) -> dict:
         ).fetchone()
         items = conn.execute(
             """
-            SELECT i.title, i.url, i.source_id, a.sentiment, a.topic, a.claim_type,
-                   a.bot_suspect
+            SELECT i.title, i.body, i.url, i.source_id, a.sentiment, a.topic,
+                   a.claim_type, a.bot_suspect
             FROM items i
             JOIN item_tickers it ON it.item_id = i.id AND it.symbol = ?
             JOIN analysis a ON a.item_id = i.id AND a.duplicate_of IS NULL
-            ORDER BY i.id DESC LIMIT 25
+            -- titled items (news/articles) first, then most recent
+            ORDER BY (i.title IS NULL OR i.title = '') ASC, i.id DESC
+            LIMIT 25
             """,
             (symbol,),
         ).fetchall()
@@ -97,6 +99,8 @@ def ticker_detail(symbol: str) -> dict:
             """
             SELECT claim_text, status, evidence FROM claims
             WHERE symbol=? AND status IN ('verified','contradicted','pending')
+              -- skip junk "claims" that are just a cashtag / a few characters
+              AND claim_text LIKE '% %' AND length(trim(claim_text)) >= 12
             ORDER BY CASE status WHEN 'contradicted' THEN 0 WHEN 'verified' THEN 1
                                  ELSE 2 END, id DESC
             LIMIT 20
