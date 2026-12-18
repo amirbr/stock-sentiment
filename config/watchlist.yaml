@@ -10,3 +10,23 @@ tickers:
   - symbol: NVDA
     names: ["Nvidia"]
     keywords: ["GPU", "Blackwell", "CUDA"]
+  - symbol: AMD
+    names: ["AMD", "Advanced Micro Devices"]
+    keywords: ["Ryzen", "Radeon", "Instinct", "Lisa Su"]
+  - symbol: AAPL
+    names: ["Apple"]
+    keywords: ["iPhone", "Mac", "Tim Cook", "Vision Pro"]
+  - symbol: MSFT
+    names: ["Microsoft"]
+    keywords: ["Azure", "Windows", "Copilot", "Satya Nadella"]
+  - symbol: IONQ
+    names: ["IonQ"]
+    keywords: ["quantum computing", "trapped ion"]
+  # Heads up: SPCX is NOT a SpaceX stock — SpaceX is privately held and has no
+  # public shares. "SPCX" won't return real SpaceX prices, so this stays
+  # sentiment-only: news/Reddit/HN items get tagged by the names/keywords below,
+  # while the price collector and claim verification have nothing to check
+  # against (they log a skip/stale for this symbol and never block the others).
+  - symbol: SPCX
+    names: ["SpaceX", "Space Exploration Technologies"]
+    keywords: ["Starship", "Falcon 9", "Starlink"]
